@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WORDLOOM — weave words on a shifting grid</title>
+<style>
+  :root {
+    --indigo: #191b33;
+    --indigo-2: #23264d;
+    --indigo-3: #2e3260;
+    --cream: #f6efdc;
+    --cream-dim: #cfc6ab;
+    --gold: #f2c14e;
+    --gold-soft: #ffd97a;
+    --ink: #2b2b3a;
+    --wood: #8a5a2b;
+    --wood-dark: #5a3a1a;
+    --green: #7bc47f;
+    --red: #e26d5a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1100px 700px at 50% -10%, #262a52 0%, var(--indigo) 60%);
+    color: var(--cream);
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    min-height: 100vh;
+  }
+  .app { max-width: 1240px; margin: 0 auto; padding: 8px 20px 6px; }
+  .topbar { display: flex; align-items: baseline; gap: 18px; padding: 2px 2px 8px; }
+  .logo {
+    font-size: 40px; font-weight: 900; letter-spacing: 6px; color: var(--gold);
+    text-shadow: 0 2px 0 #7a5a10, 0 4px 14px rgba(0,0,0,.5);
+  }
+  .logo .loom-o { color: var(--cream); }
+  .tagline { font-size: 15px; color: var(--cream-dim); }
+  .tagline b { color: var(--gold-soft); }
+
+  .layout { display: flex; gap: 20px; align-items: flex-start; }
+  .side { width: 330px; flex: none; display: flex; flex-direction: column; gap: 14px; }
+  .panel {
+    background: var(--indigo-2); border: 1px solid #3a3f6e; border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .panel h2 { margin: 0 0 10px; font-size: 17px; color: var(--gold); letter-spacing: 1px; }
+  .howto ol { margin: 0; padding-left: 20px; font-size: 14.5px; line-height: 1.5; }
+  .howto ol li { margin-bottom: 8px; }
+  .howto ol li b { color: var(--gold-soft); }
+  .controls { border-top: 1px solid #3a3f6e; margin-top: 10px; padding-top: 10px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 13px; color: var(--cream-dim); }
+  .controls b { color: var(--cream); }
+  #words-found { list-style: none; margin: 0; padding: 0; font-size: 14px; min-height: 120px; }
+  #words-found li { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px dashed #3a3f6e; }
+  #words-found .wf-word { font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+  #words-found .wf-points { color: var(--green); font-weight: 700; margin-left: auto; }
+  #words-found .wf-weave { color: var(--gold); font-weight: 800; font-size: 11px;
+    border: 1px solid var(--gold); border-radius: 8px; padding: 1px 5px; }
+  #words-found .wf-empty { color: var(--cream-dim); border: none; }
+
+  .play { flex: 1; min-width: 0; }
+  .hud { display: flex; gap: 10px; margin-bottom: 12px; }
+  .hud-item {
+    flex: 1; background: var(--indigo-2); border: 1px solid #3a3f6e; border-radius: 12px;
+    padding: 8px 10px; text-align: center;
+  }
+  .hud-label { display: block; font-size: 11px; letter-spacing: 2px; color: var(--cream-dim); text-transform: uppercase; }
+  .hud-value { display: block; font-size: 26px; font-weight: 800; line-height: 1.15; }
+  .hud-value.small { font-size: 19px; padding-top: 4px; }
+  .hud-item.combo { flex: 0 0 132px; display: flex; align-items: center; justify-content: center; }
+  .hud-item.combo .hud-value { font-size: 19px; color: var(--cream-dim); }
+  .hud-item.combo .hud-value.hot { color: #1c1503; background: var(--gold); border-radius: 8px; padding: 4px 8px; }
+  #hud-timer.low { color: var(--red); }
+
+  .loom {
+    position: relative;
+    background: linear-gradient(160deg, #9c6a33, #6e451f 55%, #54341a);
+    border: 4px solid var(--wood-dark); border-radius: 20px;
+    padding: 16px; width: max-content; margin: 0 auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.18);
+  }
+  .board { display: grid; grid-template-columns: repeat(5, 84px); gap: 8px; }
+  .board.shake { animation: shake .3s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); }
+    75% { transform: translateX(7px); }
+  }
+  .tile {
+    width: 84px; height: 84px; border: none; border-radius: 10px; cursor: pointer;
+    background: linear-gradient(180deg, #fbf4dd, #efe3c2);
+    color: var(--ink); font-size: 34px; font-weight: 800; font-family: inherit;
+    box-shadow: 0 4px 0 #b9a67e, 0 6px 12px rgba(0,0,0,.35);
+    position: relative; user-select: none; -webkit-user-select: none; touch-action: none;
+    transition: transform .08s, background .12s, box-shadow .12s, opacity .2s;
+  }
+  .tile:hover { transform: translateY(-2px); }
+  .tile.selected {
+    background: linear-gradient(180deg, #ffe9ad, #ffd97a); color: #5a3d00;
+    box-shadow: 0 0 0 3px #b98a1d, 0 6px 14px rgba(0,0,0,.4);
+    transform: translateY(-3px);
+  }
+  .tile.selected::after {
+    content: attr(data-order); position: absolute; top: 4px; left: 7px;
+    font-size: 12px; font-weight: 800; color: #8a6a10;
+  }
+  .tile.thread {
+    box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(242,193,78,.85), 0 4px 0 #b9a67e;
+    background: linear-gradient(180deg, #fff3cf, #ffe1a0);
+  }
+  .tile.thread.selected { box-shadow: 0 0 0 3px #b98a1d, 0 0 22px rgba(242,193,78,.95); }
+  .tile.hint { animation: hintpulse 1s ease-in-out infinite; }
+  @keyframes hintpulse {
+    0%, 100% { box-shadow: 0 0 0 3px #7bc47f, 0 4px 0 #b9a67e; }
+    50% { box-shadow: 0 0 0 6px #7bc47f, 0 0 22px rgba(123,196,127,.9), 0 4px 0 #b9a67e; }
+  }
+  .tile.vanish { transform: scale(.55); opacity: 0; }
+
+  .banner {
+    position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.8);
+    background: linear-gradient(180deg, #ffe9ad, #f2c14e); color: #4a3200;
+    border: 3px solid #fff3cf; border-radius: 16px; padding: 14px 26px; text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s;
+    box-shadow: 0 12px 34px rgba(0,0,0,.55); z-index: 5; white-space: nowrap;
+  }
+  .banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .banner-title { font-size: 40px; font-weight: 900; letter-spacing: 2px; }
+  .banner-sub { font-size: 15px; font-weight: 700; }
+
+  .overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(16, 18, 38, .82); border-radius: 16px; z-index: 6;
+  }
+  .overlay.show { display: flex; }
+  .card {
+    background: var(--indigo-2); border: 1px solid var(--gold); border-radius: 16px;
+    padding: 22px 28px; width: 430px; text-align: center;
+    box-shadow: 0 14px 40px rgba(0,0,0,.6);
+  }
+  .card h2 { margin: 0 0 8px; font-size: 26px; color: var(--gold); }
+  .card p { margin: 6px 0; font-size: 15px; color: var(--cream); }
+  .summary-row { display: flex; justify-content: space-between; font-size: 16px;
+    padding: 6px 2px; border-bottom: 1px dashed #3a3f6e; }
+  .summary-row b { color: var(--gold-soft); }
+  .summary-next { color: var(--cream-dim); font-size: 13.5px; }
+  .results-total { font-size: 58px; font-weight: 900; color: var(--gold); line-height: 1; margin: 4px 0; }
+  .results-rank { font-size: 22px; font-weight: 800; color: var(--gold-soft); margin: 6px 0 12px; }
+
+  .wordbar { display: flex; align-items: center; gap: 10px; margin: 10px auto 0; width: max-content; }
+  #current-word {
+    min-width: 220px; text-align: center; font-size: 26px; font-weight: 800; letter-spacing: 6px;
+    text-transform: uppercase; background: var(--indigo-2); border: 1px solid #3a3f6e;
+    border-radius: 10px; padding: 8px 14px; color: var(--cream-dim);
+  }
+  #current-word.active { color: var(--gold-soft); border-color: var(--gold); }
+  button { font-family: inherit; cursor: pointer; }
+  .wordbar button, .card button {
+    border: none; border-radius: 10px; padding: 10px 16px; font-size: 15px; font-weight: 700;
+    background: var(--indigo-3); color: var(--cream); border: 1px solid #4a508a;
+  }
+  .wordbar button:hover:not(:disabled), .card button:hover { background: #3a3f7d; }
+  .wordbar button:disabled { opacity: .45; cursor: default; }
+  #submit-button { background: var(--gold); color: #3d2c00; border-color: #d9a92c; }
+  #submit-button:hover { background: var(--gold-soft); }
+  #start-button {
+    display: none; margin: 10px auto 0; padding: 12px 34px; font-size: 21px; font-weight: 900;
+    background: linear-gradient(180deg, #ffe9ad, #f2c14e); color: #3d2c00; border: none;
+    border-radius: 14px; box-shadow: 0 6px 0 #a67c14, 0 10px 22px rgba(0,0,0,.45);
+  }
+  #start-button.show { display: block; }
+  #start-button:hover { filter: brightness(1.06); }
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px);
+    background: #2b2f55; color: var(--cream); border: 1px solid #4a508a; border-radius: 999px;
+    padding: 10px 20px; font-size: 15px; font-weight: 700; opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; z-index: 20; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.good { border-color: var(--green); color: #c9f0cb; }
+  .toast.bad { border-color: var(--red); color: #ffc9bf; }
+  .foot { text-align: center; color: #6f739e; font-size: 12px; padding: 10px 0 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">W<span class="loom-o">O</span>RDLO<span class="loom-o">O</span>M</div>
+    <div class="tagline">Weave words on a shifting grid — <b>cross the golden thread to weave a combo.</b></div>
+  </header>
+  <main class="layout">
+    <aside class="side">
+      <section class="panel howto">
+        <h2>HOW TO PLAY</h2>
+        <ol>
+          <li>Click or drag neighbouring tiles (any of the 8 directions) to spell a word of <b>3+ letters</b>.</li>
+          <li>Press <b>Enter</b> to submit. Real words sparkle and vanish — the letters above drop down.</li>
+          <li><b>The weave:</b> your last word stays glowing as a golden thread. Cross it with your next word to score <b>×2</b> and raise your combo (×2, ×3, ×4…).</li>
+          <li>Miss the thread and the combo resets. <b>3 rounds × 60 seconds.</b> Rare letters pay more.</li>
+        </ol>
+        <div class="controls">
+          <div><b>Mouse</b> — click / drag tiles</div>
+          <div><b>Enter</b> — submit word</div>
+          <div><b>Esc / Backspace</b> — clear path</div>
+          <div><b>H</b> — hint (−15 pts)</div>
+        </div>
+      </section>
+      <section class="panel found">
+        <h2>WORDS FOUND</h2>
+        <ul id="words-found"></ul>
+      </section>
+    </aside>
+    <section class="play">
+      <div class="hud">
+        <div class="hud-item"><span class="hud-label">Score</span><span class="hud-value" id="hud-score">0</span></div>
+        <div class="hud-item"><span class="hud-label">Round</span><span class="hud-value" id="hud-round">1 / 3</span></div>
+        <div class="hud-item"><span class="hud-label">Time</span><span class="hud-value" id="hud-timer">1:00</span></div>
+        <div class="hud-item"><span class="hud-label">Words</span><span class="hud-value" id="hud-words">0</span></div>
+        <div class="hud-item"><span class="hud-label">Best word</span><span class="hud-value small" id="hud-best">—</span></div>
+        <div class="hud-item combo"><span class="hud-value" id="hud-combo">COMBO ×1</span></div>
+      </div>
+      <div class="loom">
+        <div id="board" class="board"></div>
+        <div id="banner" class="banner"><div class="banner-title"></div><div class="banner-sub"></div></div>
+        <div id="summary-overlay" class="overlay">
+          <div class="card">
+            <h2 id="summary-title">Round complete!</h2>
+            <div id="summary-body"></div>
+          </div>
+        </div>
+        <div id="results-overlay" class="overlay">
+          <div class="card">
+            <h2>Your loom is full!</h2>
+            <div class="results-total" id="results-total">0</div>
+            <div class="results-rank" id="results-rank">Threadling</div>
+            <div class="summary-row"><span>Words found</span><b id="results-words">0</b></div>
+            <div class="summary-row"><span>Best word</span><b id="results-best">—</b></div>
+            <p class="summary-next">3 rounds × 60 seconds — every crossing of the golden thread wove your combo higher.</p>
+            <button id="play-again-button" type="button">↻ Play again</button>
+          </div>
+        </div>
+      </div>
+      <div class="wordbar">
+        <span id="current-word">—</span>
+        <button id="submit-button" type="button">Submit ⏎</button>
+        <button id="clear-button" type="button">Clear</button>
+        <button id="hint-button" type="button">Hint (−15 pts) · 3 left</button>
+      </div>
+      <button id="start-button" class="show" type="button">▶ Start weaving</button>
+      <div id="toast" class="toast"></div>
+    </section>
+  </main>
+  <footer class="foot">WORDLOOM — an original word game. No network, no accounts, just you and the loom.</footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
