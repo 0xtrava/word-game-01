@@ -13,7 +13,7 @@ import {
   TARGET_WORDS_MIN,
 } from './config.js';
 import { mulberry32, randInt } from './random.js';
-import { WORDS, WORD_SET, pickTargets } from './words.js';
+import { WORDS, WORD_SET, pickTargets, validateDictionary } from './words.js';
 import {
   applyGravity,
   createGrid,
@@ -67,6 +67,12 @@ const state = {
 };
 
 let timerId = null;
+
+// Self-validation at boot: a bad dictionary entry must never break the
+// game — log each problem and play on.
+for (const problem of validateDictionary()) {
+  console.warn(`[WORDLOOM] dictionary problem: ${problem}`);
+}
 
 function currentWord() {
   return lettersAlong(state.grid, state.path);

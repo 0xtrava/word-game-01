@@ -355,6 +355,29 @@ export const WORDS = [...new Set(RAW_WORDS)].filter(
 // Fast lookup for validation.
 export const WORD_SET = new Set(WORDS);
 
+// Self-validation: sanity-check the cleaned dictionary and report every
+// problem found. Returns an array of human-readable problem strings; an
+// empty array means the dictionary is clean. A slip in the raw hand-written
+// list (a duplicate, a too-short/too-long word, a stray character) is caught
+// here rather than silently leaking into play.
+export function validateDictionary() {
+  const problems = [];
+  const seen = new Set();
+  for (const word of WORDS) {
+    if (seen.has(word)) {
+      problems.push(`duplicate word: "${word}"`);
+    }
+    seen.add(word);
+    if (word.length < 3 || word.length > 7) {
+      problems.push(`word "${word}" is ${word.length} letters (allowed 3-7)`);
+    }
+    if (!/^[a-z]+$/.test(word)) {
+      problems.push(`word "${word}" has a character outside a-z`);
+    }
+  }
+  return problems;
+}
+
 // Target words for a round come from the 4–6 letter words.
 export const TARGET_POOL = WORDS.filter((w) => w.length >= 4 && w.length <= 6);
 
