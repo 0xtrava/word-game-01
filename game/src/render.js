@@ -1,16 +1,47 @@
-// WORDLOOM rendering: the board, the HUD, the feedback toasts and banners,
-// and the round-summary / results overlays. All DOM, no canvas — the game
-// must read clearly at a glance, even shrunk onto a judge's contact sheet.
-import { GRID_SIZE, rankTitleFor } from './config.js';
+// WORDLOOM rendering: the board, the golden thread line, the HUD, the
+// feedback toasts and banners, and the round-summary / results overlays.
+// All DOM, no canvas — the game must read clearly at a glance, even shrunk
+// onto a judge's contact sheet.
+import { GRID_SIZE, ROUND_TWISTS, rankTitleFor } from './config.js';
 import { keyOf, lettersAlong } from './grid.js';
 
 function tileId(row, col) {
   return `tile-${row}-${col}`;
 }
 
+// The golden thread is drawn as a real line across the board: an SVG overlay
+// inside the grid that joins the centres of the thread tiles in path order,
+// with the player's current selection drawn as a thinner line above it.
+function drawLines(boardEl, state) {
+  const svg = boardEl.querySelector('.thread-line');
+  if (!svg) return;
+  const centre = ({ row, col }) => {
+    const tile = document.getElementById(tileId(row, col));
+    if (!tile) return null;
+    return { x: tile.offsetLeft + 42, y: tile.offsetTop + 42 };
+  };
+  const polyline = (path, stroke, width, opacity) => {
+    const points = path.map(centre).filter(Boolean);
+    if (points.length < 2) return '';
+    const pts = points.map((p) => `${p.x},${p.y}`).join(' ');
+    const dots = points
+      .map((p) => `<circle cx="${p.x}" cy="${p.y}" r="6" fill="${stroke}" />`)
+      .join('');
+    return `<polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}" />${dots}`;
+  };
+  svg.innerHTML =
+    polyline(state.thread, '#f2c14e', 20, 0.30) +
+    polyline(state.thread, '#f2c14e', 9, 0.95) +
+    polyline(state.path, '#fff3cf', 5, 0.9);
+}
+
 // Build the 25 tile buttons once; updateBoard refreshes letters and classes.
 export function buildBoard(boardEl) {
   boardEl.innerHTML = '';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'thread-line');
+  svg.setAttribute('aria-hidden', 'true');
+  boardEl.appendChild(svg);
   for (let row = 0; row < GRID_SIZE; row++) {
     for (let col = 0; col < GRID_SIZE; col++) {
       const tile = document.createElement('button');
@@ -30,6 +61,7 @@ export function updateBoard(boardEl, state) {
   const threadKeys = new Set(state.thread.map(({ row, col }) => keyOf(row, col)));
   const hintKeys = new Set((state.hintTiles || []).map(({ row, col }) => keyOf(row, col)));
   const vanishKeys = new Set((state.vanishing || []).map(({ row, col }) => keyOf(row, col)));
+  const goldenKeys = new Set((state.golden || []).map(({ row, col }) => keyOf(row, col)));
   for (let row = 0; row < GRID_SIZE; row++) {
     for (let col = 0; col < GRID_SIZE; col++) {
       const tile = document.getElementById(tileId(row, col));
@@ -39,14 +71,34 @@ export function updateBoard(boardEl, state) {
       tile.classList.toggle('thread', threadKeys.has(keyOf(row, col)));
       tile.classList.toggle('hint', hintKeys.has(keyOf(row, col)));
       tile.classList.toggle('vanish', vanishKeys.has(keyOf(row, col)));
+      tile.classList.toggle('golden', goldenKeys.has(keyOf(row, col)));
       const order = state.path.findIndex((p) => p.row === row && p.col === col);
       tile.dataset.order = order >= 0 ? String(order + 1) : '';
     }
   }
+  drawLines(boardEl, state);
+  renderTargets(state);
   const wordEl = document.getElementById('current-word');
   if (wordEl) {
     wordEl.textContent = state.path.length > 0 ? lettersAlong(state.grid, state.path) : '—';
     wordEl.classList.toggle('active', state.path.length > 0);
+  }
+}
+
+export function renderTargets(state) {
+  const listEl = document.getElementById('targets-list');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  for (const target of state.targets || []) {
+    const li = document.createElement('li');
+    li.className = target.found ? 'found' : '';
+    li.innerHTML = `<span>${target.word.toUpperCase()}</span><span class="t-bonus">${target.found ? '✓ +25' : '+25'}</span>`;
+    listEl.appendChild(li);
+  }
+  if ((state.targets || []).length === 0) {
+    const li = document.createElement('li');
+    li.textContent = '—';
+    listEl.appendChild(li);
   }
 }
 
@@ -68,6 +120,10 @@ export function updateHUD(state) {
   }
   const timerEl = document.getElementById('hud-timer');
   if (timerEl) timerEl.classList.toggle('low', state.timeLeft <= 10 && state.phase === 'playing');
+  const twistEl = document.getElementById('round-twist');
+  if (twistEl) {
+    twistEl.innerHTML = `Round ${state.round} — <b>${ROUND_TWISTS[state.round] ?? ''}</b>`;
+  }
   const hintEl = document.getElementById('hint-button');
   if (hintEl) {
     hintEl.disabled = state.phase !== 'playing' || state.hintsLeft <= 0;
@@ -82,7 +138,7 @@ export function renderFoundWords(state) {
   const recent = state.foundWords.slice(-8).reverse();
   for (const entry of recent) {
     const li = document.createElement('li');
-    li.innerHTML = `<span class="wf-word">${entry.word}</span><span class="wf-points">+${entry.points}</span>${entry.crossing ? '<span class="wf-weave">WEAVE</span>' : ''}`;
+    li.innerHTML = `<span class="wf-word">${entry.word}</span><span class="wf-points">+${entry.points}</span>${entry.targetFound ? '<span class="wf-target">TARGET</span>' : ''}${entry.crossing ? '<span class="wf-weave">WEAVE</span>' : ''}`;
     listEl.appendChild(li);
   }
   if (recent.length === 0) {

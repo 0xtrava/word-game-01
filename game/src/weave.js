@@ -24,11 +24,18 @@ export function crossesThread(path, thread) {
   return path.some(({ row, col }) => threadKeys.has(keyOf(row, col)));
 }
 
-// Score a word. `combo` is the combo before this word.
-export function scoreWord(word, crossing, combo) {
+// Score a word. `combo` is the combo before this word; `path` is the tile
+// path it was spelled on and `goldenKeys` the set of golden tile positions
+// (round 2) — a golden letter scores double.
+export function scoreWord(word, crossing, combo, path = [], goldenKeys = new Set()) {
   const upper = word.toUpperCase();
   let base = 0;
-  for (const letter of upper) base += LETTER_VALUES[letter] ?? 1;
+  for (let i = 0; i < upper.length; i++) {
+    const value = LETTER_VALUES[upper[i]] ?? 1;
+    const tile = path[i];
+    const golden = tile && goldenKeys.has(keyOf(tile.row, tile.col));
+    base += golden ? value * 2 : value;
+  }
   base += Math.max(0, upper.length - MIN_WORD_LEN) * LENGTH_BONUS_PER_EXTRA;
   if (!crossing) {
     return { points: base, base, crossing: false, combo: 1 };

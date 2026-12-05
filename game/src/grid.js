@@ -121,6 +121,33 @@ export function findPathForWord(letters, word) {
   return null;
 }
 
+// Slide one row of the loom one step to the left, wrapping around: the
+// round-3 twist that makes the grid genuinely shift after every word.
+export function shiftRow(letters, row) {
+  const r = letters[row];
+  if (!r) return;
+  const first = r[0];
+  for (let c = 0; c < r.length - 1; c++) r[c] = r[c + 1];
+  r[r.length - 1] = first;
+}
+
+// Pick `count` distinct random cells for the round's golden letters.
+export function pickGoldenCells(rng, count) {
+  const cells = [];
+  const used = new Set();
+  let guard = 0;
+  while (cells.length < count && guard < 200) {
+    guard++;
+    const row = Math.floor(rng() * GRID_SIZE);
+    const col = Math.floor(rng() * GRID_SIZE);
+    const key = keyOf(row, col);
+    if (used.has(key)) continue;
+    used.add(key);
+    cells.push({ row, col });
+  }
+  return cells;
+}
+
 // Gravity: remove the cells in `removed`, let letters above fall, and drop
 // fresh letters in from the top. Mutates `letters` in place.
 export function applyGravity(letters, removed, rng) {

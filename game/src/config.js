@@ -9,6 +9,20 @@ export const MAX_WORD_LEN = 7;
 export const TARGET_WORDS_MIN = 3;
 export const TARGET_WORDS_MAX = 4;
 
+// Finding a target word (a quest) pays a flat bonus on top of its letters.
+export const TARGET_BONUS = 25;
+
+// Round 2 twist: this many tiles are golden — a golden letter scores double.
+export const GOLDEN_LETTERS_PER_ROUND = 3;
+
+// Each round twists the loom. Round 1 is a plain weave, round 2 hides
+// golden letters, round 3 shifts a row after every accepted word.
+export const ROUND_TWISTS = {
+  1: 'plain weave',
+  2: '★ golden letters score double',
+  3: 'shifting loom — a row slides after every word',
+};
+
 // Scrabble-style letter values: common letters are cheap, rare letters pay.
 export const LETTER_VALUES = {
   A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 5, L: 1,

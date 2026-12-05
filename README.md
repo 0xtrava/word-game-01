@@ -10,11 +10,13 @@ Real words sparkle and vanish, and the letters above drop down to refill the
 loom.
 
 **The twist — the weave:** the path of your last accepted word stays glowing
-on the grid as a golden thread. If your next word uses any tile on that
-thread, it scores a WEAVE bonus ×2 and your combo climbs (×2, ×3, ×4…).
-Miss the thread and the combo resets. Three rounds of 60 seconds, a hint
-button that points at a hidden target word, and a rank title at the end —
-Threadling, Word Weaver, Loom Master, or Grand Lexicographer.
+on the grid as a golden thread, drawn as a line across the board. If your
+next word uses any tile on that thread, it scores a WEAVE bonus ×2 and your
+combo climbs (×2, ×3, ×4…). Miss the thread and the combo resets. Each round
+also twists the loom: round 2 hides ★ golden letters worth double, round 3
+slides a row after every word. Three rounds of 60 seconds, target words worth
++25 each, a hint button that points at a hidden target word, and a rank title
+at the end — Threadling, Word Weaver, Loom Master, or Grand Lexicographer.
 
 ## Run it
 
